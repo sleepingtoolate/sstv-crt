@@ -239,14 +239,7 @@ fn compose_frame(
     let mut frame = RgbImage::new(FRAME_W, FRAME_H, GREY)?;
     raised(&mut frame, 0, 0, FRAME_W, FRAME_H);
     frame.fill_rect(3, 3, FRAME_W - 6, 18, NAVY);
-    gif_draw_text(
-        &mut frame,
-        8,
-        7,
-        "SSTV-CRT",
-        WHITE,
-        1,
-    );
+    gif_draw_text(&mut frame, 8, 7, "SSTV-CRT", WHITE, 1);
     gif_draw_text(
         &mut frame,
         8,
