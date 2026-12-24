@@ -1,0 +1,31 @@
+[package]
+name = "sstv-crt"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Spec-compliant SSTV encoder, FM demodulator, and CRT phosphor scanline receiver"
+readme = "README.md"
+repository = "https://github.com/OWNER/sstv-crt"
+keywords = ["sstv", "hamradio", "fm", "crt"]
+categories = ["multimedia::audio", "command-line-utilities"]
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "=4.5.32", features = ["derive"] }
+gif = "=0.13.1"
+png = "=0.17.16"
+rand = "=0.8.5"
+rand_chacha = "=0.3.1"
+serde = { version = "=1.0.217", features = ["derive"] }
+serde_json = "=1.0.140"
+thiserror = "=1.0.69"
+tiny_http = "=0.12.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+
+[[bin]]
+name = "sstv-crt"
+path = "src/main.rs"
