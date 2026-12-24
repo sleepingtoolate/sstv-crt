@@ -127,7 +127,8 @@ pub fn read_png_bytes(data: &[u8]) -> Result<RgbImage> {
 }
 
 fn read_png_reader<R: std::io::Read>(reader: R) -> Result<RgbImage> {
-    let decoder = png::Decoder::new(reader);
+    let mut decoder = png::Decoder::new(reader);
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder
         .read_info()
         .map_err(|e| Error::Png(format!("invalid PNG header: {e}")))?;

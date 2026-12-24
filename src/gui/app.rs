@@ -116,24 +116,32 @@ impl SstvApp {
     }
 
     fn open_path(&mut self, path: PathBuf) {
+        if path.is_dir() {
+            self.status_note = format!("Not a file: {}", path.display());
+            return;
+        }
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        if ext == "png" {
-            match read_png_path(&path) {
+        if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "bmp") {
+            match read_picture(&path) {
                 Ok(img) => {
+                    self.stop();
                     self.source = img;
+                    self.crt_tex = None;
                     self.status_note = format!("Opened {}", path.display());
                 }
-                Err(err) => self.status_note = err.to_string(),
+                Err(err) => self.status_note = err,
             }
         } else if ext == "wav" {
             match read_wav_path(&path) {
                 Ok(audio) => self.start_wav_decode(audio),
                 Err(err) => self.status_note = err.to_string(),
             }
+        } else {
+            self.status_note = format!("Unsupported file: {}", path.display());
         }
     }
 
@@ -263,6 +271,7 @@ impl SstvApp {
         self.audio.stop_playback();
         self.audio.stop_capture();
         self.transport = Transport::Idle;
+        self.rx = None;
         self.status_note = "Stopped".into();
     }
 
@@ -366,12 +375,12 @@ impl SstvApp {
             let sy = (y as u32 * src.height / h as u32).min(src.height.saturating_sub(1));
             for x in 0..w {
                 let sx = (x as u32 * src.width / w as u32).min(src.width.saturating_sub(1));
-                let mut rgb = if self.transport == Transport::Idle && self.rx.is_none() {
+                let mut rgb = if self.transport == Transport::Idle {
                     self.phosphor_rgb(self.source.get(
                         (x as u32 * self.source.width / w as u32).min(self.source.width - 1),
                         (y as u32 * self.source.height / h as u32).min(self.source.height - 1),
                     ))
-                } else if sy < lines.max(1) || self.transport == Transport::Idle {
+                } else if lines > 0 && sy < lines {
                     self.phosphor_rgb(src.get(sx, sy))
                 } else {
                     [0, 0, 0]
@@ -460,7 +469,15 @@ impl SstvApp {
             pos2(full.left() + 6.0, full.top() + 26.0),
             pos2(full.right() - 6.0, full.bottom() - 26.0),
         );
-        let crt_well = Rect::from_min_size(pos2(body.left(), body.top()), Vec2::new(648.0, 520.0));
+        let right_w = 292.0_f32.min((body.width() * 0.36).max(250.0));
+        let crt_well = Rect::from_min_max(
+            body.min,
+            pos2((body.right() - right_w - 8.0).max(body.left() + 160.0), body.bottom()),
+        );
+        let right = Rect::from_min_max(
+            pos2(crt_well.right() + 8.0, body.top()),
+            body.max,
+        );
         theme98::draw_sunken_bevel(ui.painter(), crt_well);
         let crt = crt_well.shrink(3.0);
         let image = self.crt_image();
@@ -469,17 +486,13 @@ impl SstvApp {
                 .load_texture("crt", image.clone(), TextureOptions::NEAREST)
         });
         tex.set(image, TextureOptions::NEAREST);
-        ui.painter().image(
+        ui.painter().with_clip_rect(crt).image(
             tex.id(),
             crt,
             Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
             Color32::WHITE,
         );
 
-        let right = Rect::from_min_max(
-            pos2(crt_well.right() + 8.0, body.top()),
-            pos2(body.right(), body.bottom()),
-        );
         self.paint_right(ui, right, fill);
         self.paint_status(ui, full, fill);
 
@@ -937,7 +950,7 @@ impl SstvApp {
             ),
             format!("Sync: {}", if self.sync_led { "LOCKED" } else { "OPEN" }),
             format!("Audio: {}", self.audio.label),
-            "Drag PNG or WAV onto screen".into(),
+            self.status_note.clone(),
         ];
         let w = bar.width() / cells.len() as f32;
         for (i, text) in cells.iter().enumerate() {
@@ -947,6 +960,27 @@ impl SstvApp {
             );
             theme98::draw_status_cell(ui.painter(), cell, text, fill);
         }
-        let _ = self.status_note;
     }
+}
+
+fn read_picture(path: &PathBuf) -> Result<RgbImage, String> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if ext == "png" {
+        return read_png_path(path).map_err(|e| e.to_string());
+    }
+    let img = image::open(path).map_err(|e| e.to_string())?.to_rgb8();
+    let (width, height) = img.dimensions();
+    let mut out = RgbImage::new(width, height, crate::image::Rgb::new(0, 0, 0))
+        .map_err(|e| e.to_string())?;
+    for y in 0..height {
+        for x in 0..width {
+            let px = img.get_pixel(x, y).0;
+            out.set(x, y, crate::image::Rgb::new(px[0], px[1], px[2]));
+        }
+    }
+    Ok(out)
 }
