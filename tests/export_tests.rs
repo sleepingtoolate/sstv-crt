@@ -6,7 +6,7 @@ fn export_web_is_standalone() {
     let html = web::standalone_html();
     assert!(html.contains("<html"));
     assert!(html.contains("SSTV-CRT"));
-    assert!(html.contains("TRANSMIT"));
+    assert!(html.contains(">TX<"));
     assert!(!html.contains("http://"));
     assert!(!html.contains("https://"));
     assert!(!html.contains("src=\"/lab.js\""));

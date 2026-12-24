@@ -20,9 +20,9 @@ fn lit_rows(frame: &[u8], width: u16, height: u16) -> u32 {
     let w = width as usize;
     let h = height as usize;
     let mut rows = 0u32;
-    for y in 40..h.saturating_sub(30) {
+    for y in 44..h.min(380) {
         let mut lit = 0u32;
-        for x in 20..w.min(450) {
+        for x in 14..w.min(430) {
             let i = (y * w + x) * 4;
             if i + 2 < frame.len() {
                 let v = frame[i] as u16 + frame[i + 1] as u16 + frame[i + 2] as u16;
@@ -52,6 +52,17 @@ fn region_energy(frame: &[u8], width: u16, x0: usize, y0: usize, x1: usize, y1: 
     sum
 }
 
+fn grey_pixels(frame: &[u8]) -> usize {
+    frame
+        .chunks(4)
+        .filter(|px| {
+            (px[0] as i16 - 0xC0).abs() < 18
+                && (px[1] as i16 - 0xC0).abs() < 18
+                && (px[2] as i16 - 0xC0).abs() < 18
+        })
+        .count()
+}
+
 fn check_gif(path: &Path) {
     assert!(path.exists(), "missing {}", path.display());
     let meta = std::fs::metadata(path).expect("meta");
@@ -73,14 +84,20 @@ fn check_gif(path: &Path) {
     );
     let mut changed = false;
     for pair in frames.windows(2) {
-        let a = region_energy(&pair[0], w, 468, 42, 620, 290);
-        let b = region_energy(&pair[1], w, 468, 42, 620, 290);
+        let a = region_energy(&pair[0], w, 453, 85, 700, 245);
+        let b = region_energy(&pair[1], w, 453, 85, 700, 245);
         if a != b {
             changed = true;
             break;
         }
     }
     assert!(changed, "waterfall should change in {}", path.display());
+    let grey = grey_pixels(frames.last().expect("last"));
+    assert!(
+        grey > 2000,
+        "expected classic grey chrome in {}, found {grey}",
+        path.display()
+    );
     let mut min_v = 255u8;
     let mut max_v = 0u8;
     for px in frames.last().expect("last").chunks(4) {
@@ -93,10 +110,7 @@ fn check_gif(path: &Path) {
 #[test]
 fn showcase_gifs_meet_visual_qa() {
     let docs = Path::new("docs");
-    let live = docs.join("live-decode.gif");
-    if !live.exists() {
-        sstv_crt::gif_demo::render_all(docs).expect("render gifs");
-    }
+    sstv_crt::gif_demo::render_all(docs).expect("render gifs");
     check_gif(&docs.join("live-decode.gif"));
     check_gif(&docs.join("rf-interference.gif"));
     check_gif(&docs.join("modes-compare.gif"));

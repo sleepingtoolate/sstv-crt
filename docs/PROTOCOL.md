@@ -1,5 +1,7 @@
 # SSTV protocol notes
 
+The native `sstv-crt` window and the streaming receiver use the same VIS, sync, and FM mapping documented below. Live microphone capture feeds the streaming demodulator in small audio chunks; `Force Sync` starts line decode if the VIS header was missed.
+
 This laboratory implements three analog Slow-Scan Television modes that real SSTV receivers can decode. Video is frequency-modulated audio. Black is 1500 Hz, white is 2300 Hz, and horizontal sync is 1200 Hz.
 
 ## VIS header

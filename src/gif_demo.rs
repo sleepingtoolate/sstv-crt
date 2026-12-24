@@ -10,9 +10,44 @@ use gif::{Encoder, Frame, Repeat};
 use std::fs::File;
 use std::path::Path;
 
-const FRAME_W: u32 = 640;
-const FRAME_H: u32 = 400;
+const FRAME_W: u32 = 720;
+const FRAME_H: u32 = 460;
 const FPS_DELAY: u16 = 6;
+const GREY: Rgb = Rgb {
+    r: 0xC0,
+    g: 0xC0,
+    b: 0xC0,
+};
+const WHITE: Rgb = Rgb {
+    r: 0xFF,
+    g: 0xFF,
+    b: 0xFF,
+};
+const HILIGHT: Rgb = Rgb {
+    r: 0xDF,
+    g: 0xDF,
+    b: 0xDF,
+};
+const SHADOW: Rgb = Rgb {
+    r: 0x80,
+    g: 0x80,
+    b: 0x80,
+};
+const DKSHADOW: Rgb = Rgb {
+    r: 0x40,
+    g: 0x40,
+    b: 0x40,
+};
+const NAVY: Rgb = Rgb {
+    r: 0x00,
+    g: 0x00,
+    b: 0x80,
+};
+const BLACK: Rgb = Rgb {
+    r: 0x00,
+    g: 0x00,
+    b: 0x00,
+};
 
 #[derive(Clone, Copy)]
 enum Phosphor {
@@ -93,7 +128,15 @@ fn render_rf_interference(path: &Path) -> Result<()> {
         },
         4,
     )?;
-    write_decode_gif(path, &impaired, &snaps, Phosphor::Amber, "ROBOT 36", true)
+    write_decode_gif_n(
+        path,
+        &impaired,
+        &snaps,
+        Phosphor::Amber,
+        "ROBOT 36",
+        true,
+        36,
+    )
 }
 
 fn render_modes_compare(path: &Path) -> Result<()> {
@@ -151,7 +194,19 @@ fn write_decode_gif(
     label: &str,
     interference: bool,
 ) -> Result<()> {
-    let chosen = subsample(snaps, 48);
+    write_decode_gif_n(path, audio, snaps, phosphor, label, interference, 48)
+}
+
+fn write_decode_gif_n(
+    path: &Path,
+    audio: &WavAudio,
+    snaps: &[DecodeSnapshot],
+    phosphor: Phosphor,
+    label: &str,
+    interference: bool,
+    frames_n: usize,
+) -> Result<()> {
+    let chosen = subsample(snaps, frames_n);
     let mut frames = Vec::new();
     for snap in chosen {
         frames.push(compose_frame(audio, snap, phosphor, label, interference)?);
@@ -181,81 +236,174 @@ fn compose_frame(
     label: &str,
     interference: bool,
 ) -> Result<RgbImage> {
-    let mut frame = RgbImage::new(FRAME_W, FRAME_H, Rgb::new(18, 18, 16))?;
-    frame.fill_rect(0, 0, FRAME_W, 28, Rgb::new(28, 28, 24));
+    let mut frame = RgbImage::new(FRAME_W, FRAME_H, GREY)?;
+    raised(&mut frame, 0, 0, FRAME_W, FRAME_H);
+    frame.fill_rect(3, 3, FRAME_W - 6, 18, NAVY);
     draw_text(
         &mut frame,
-        12,
         8,
-        "SSTV-CRT  TELEMETRY LAB",
-        Rgb::new(210, 176, 78),
+        7,
+        "SSTV-CRT - SLOW-SCAN TELEVISION TRANSCEIVER",
+        WHITE,
         1,
     );
-    draw_text(&mut frame, 430, 8, label, Rgb::new(150, 196, 120), 1);
-
-    let crt_x = 18;
-    let crt_y = 42;
-    let crt_w = 430;
-    let crt_h = 330;
-    frame.fill_rect(
-        crt_x - 8,
-        crt_y - 8,
-        crt_w + 16,
-        crt_h + 16,
-        Rgb::new(36, 36, 32),
-    );
-    frame.fill_rect(
-        crt_x - 4,
-        crt_y - 4,
-        crt_w + 8,
-        crt_h + 8,
-        Rgb::new(8, 8, 8),
-    );
-    paint_crt(&mut frame, crt_x, crt_y, crt_w, crt_h, snap, phosphor);
-
-    let wf_x = 468;
-    let wf_y = 42;
-    let wf_w = 154;
-    let wf_h = 250;
-    frame.fill_rect(wf_x, wf_y, wf_w, wf_h, Rgb::new(6, 10, 6));
     draw_text(
         &mut frame,
-        wf_x,
-        wf_y - 12,
-        "RF 1000-2500",
-        Rgb::new(120, 130, 100),
+        8,
+        24,
+        "FILE  MODE  TEST CARD  PHOSPHOR  SIGNAL  VIEW",
+        BLACK,
         1,
     );
-    paint_waterfall(&mut frame, wf_x, wf_y, wf_w, wf_h, audio, snap.sample_index);
+
+    let crt_x = 10;
+    let crt_y = 40;
+    let crt_w = 430;
+    let crt_h = 344;
+    sunken(&mut frame, crt_x, crt_y, crt_w, crt_h);
+    paint_crt(
+        &mut frame,
+        crt_x + 3,
+        crt_y + 3,
+        crt_w - 6,
+        crt_h - 6,
+        snap,
+        phosphor,
+    );
+
+    let tune_x = 450;
+    let tune_y = 40;
+    sunken(&mut frame, tune_x, tune_y, 258, 36);
+    paint_tuning(
+        &mut frame,
+        tune_x + 3,
+        tune_y + 3,
+        252,
+        30,
+        audio,
+        snap.sample_index,
+    );
+
+    let wf_x = 450;
+    let wf_y = 82;
+    let wf_w = 258;
+    let wf_h = 168;
+    sunken(&mut frame, wf_x, wf_y, wf_w, wf_h);
+    paint_waterfall(
+        &mut frame,
+        wf_x + 3,
+        wf_y + 3,
+        wf_w - 6,
+        wf_h - 6,
+        audio,
+        snap.sample_index,
+    );
 
     let vis_on = snap.vis_locked;
     let sync_on = (snap.instant_hz - 1200.0).abs() < 60.0;
-    led(&mut frame, 468, 310, vis_on, "VIS LOCK");
-    led(&mut frame, 468, 332, sync_on, "1200Hz SYNC");
-    let hz = format!("{:.0} Hz", snap.instant_hz);
-    draw_text(&mut frame, 468, 356, &hz, Rgb::new(220, 180, 70), 1);
-    let line = format!("LINE {:03}", snap.line);
-    draw_text(&mut frame, 468, 372, &line, Rgb::new(160, 190, 140), 1);
+    sunken(&mut frame, 450, 256, 258, 36);
+    led(&mut frame, 456, 266, vis_on, "VIS");
+    led(&mut frame, 510, 266, sync_on, "SYNC");
+    let hz = format!("{:.0} Hz  VIS {}", snap.instant_hz, snap.mode.vis_code());
+    draw_text(&mut frame, 580, 268, &hz, Rgb::new(0x30, 0xFF, 0x60), 1);
+
+    group(&mut frame, 450, 300, 258, 52, "Mode");
+    draw_text(&mut frame, 458, 318, label, BLACK, 1);
+    group(&mut frame, 450, 356, 258, 52, "Transport");
+    draw_text(&mut frame, 458, 374, "TX   STOP   SAVE WAV", BLACK, 1);
+
+    status_cell(&mut frame, 8, 430, 170, 22, label);
+    let line = format!("LINE {}", snap.line);
+    status_cell(&mut frame, 182, 430, 150, 22, &line);
+    status_cell(
+        &mut frame,
+        336,
+        430,
+        120,
+        22,
+        if vis_on { "SYNC: LOCKED" } else { "SYNC: OPEN" },
+    );
+    status_cell(&mut frame, 460, 430, 120, 22, "AUDIO: DSP");
     if interference && snap.line > 80 && snap.line < 150 {
         draw_text(
             &mut frame,
-            18,
-            378,
-            "RF BURST / CLOCK DRIFT",
-            Rgb::new(210, 120, 60),
-            1,
-        );
-    } else {
-        draw_text(
-            &mut frame,
-            18,
-            378,
-            "PHOSPHOR SCAN  LIVE DSP",
-            Rgb::new(110, 120, 100),
+            586,
+            436,
+            "RF BURST",
+            Rgb::new(0x80, 0x00, 0x00),
             1,
         );
     }
     Ok(frame)
+}
+
+fn status_cell(img: &mut RgbImage, x: u32, y: u32, w: u32, h: u32, text: &str) {
+    img.fill_rect(x, y, w, h, GREY);
+    stroke_box(img, x, y, w, h, SHADOW, WHITE);
+    if w > 2 && h > 2 {
+        stroke_box(img, x + 1, y + 1, w - 2, h - 2, DKSHADOW, HILIGHT);
+    }
+    draw_text(img, x + 4, y + 6, text, BLACK, 1);
+}
+
+fn raised(img: &mut RgbImage, x: u32, y: u32, w: u32, h: u32) {
+    stroke_box(img, x, y, w, h, WHITE, DKSHADOW);
+    if w > 2 && h > 2 {
+        stroke_box(img, x + 1, y + 1, w - 2, h - 2, HILIGHT, SHADOW);
+    }
+}
+
+fn sunken(img: &mut RgbImage, x: u32, y: u32, w: u32, h: u32) {
+    img.fill_rect(x, y, w, h, BLACK);
+    stroke_box(img, x, y, w, h, SHADOW, WHITE);
+    if w > 2 && h > 2 {
+        stroke_box(img, x + 1, y + 1, w - 2, h - 2, DKSHADOW, HILIGHT);
+    }
+}
+
+fn group(img: &mut RgbImage, x: u32, y: u32, w: u32, h: u32, title: &str) {
+    stroke_box(img, x, y + 6, w, h - 6, SHADOW, WHITE);
+    draw_text(img, x + 8, y, title, BLACK, 1);
+}
+
+fn stroke_box(img: &mut RgbImage, x: u32, y: u32, w: u32, h: u32, tl: Rgb, br: Rgb) {
+    if w == 0 || h == 0 {
+        return;
+    }
+    img.fill_rect(x, y, w, 1, tl);
+    img.fill_rect(x, y, 1, h, tl);
+    img.fill_rect(x, y + h - 1, w, 1, br);
+    img.fill_rect(x + w - 1, y, 1, h, br);
+}
+
+fn paint_tuning(
+    frame: &mut RgbImage,
+    x0: u32,
+    y0: u32,
+    w: u32,
+    h: u32,
+    audio: &WavAudio,
+    sample_index: usize,
+) {
+    let start = sample_index.saturating_sub(512);
+    if sample_index <= start || start >= audio.samples.len() {
+        return;
+    }
+    let bins = waterfall_column(
+        &audio.samples[start..sample_index.min(audio.samples.len())],
+        audio.sample_rate,
+    );
+    for (i, mag) in bins.iter().enumerate() {
+        let x = x0 + i as u32 * w / bins.len() as u32;
+        let bh = ((*mag) * h as f32) as u32;
+        frame.fill_rect(
+            x,
+            y0 + h.saturating_sub(bh),
+            3,
+            bh,
+            Rgb::new(0x20, 0xC0, 0x40),
+        );
+    }
 }
 
 fn paint_crt(
@@ -361,7 +509,7 @@ fn led(frame: &mut RgbImage, x: u32, y: u32, on: bool, label: &str) {
         Rgb::new(40, 44, 36)
     };
     frame.fill_rect(x, y, 10, 10, color);
-    draw_text(frame, x + 16, y + 1, label, Rgb::new(170, 176, 150), 1);
+    draw_text(frame, x + 14, y + 1, label, BLACK, 1);
 }
 
 fn write_gif(path: &Path, frames: &[RgbImage]) -> Result<()> {
