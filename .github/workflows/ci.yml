@@ -16,6 +16,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - name: Linux GUI and audio headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
       - name: Format
         run: cargo fmt --check
       - name: Clippy

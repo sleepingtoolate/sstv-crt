@@ -1,6 +1,6 @@
 # sstv-crt
 
-Analog Slow-Scan Television laboratory: a spec-compliant encoder, continuous-phase FM demodulator, and CRT phosphor scanline receiver.
+Standalone Slow-Scan Television transceiver: a spec-compliant encoder, continuous-phase FM demodulator, and CRT phosphor scanline receiver.
 
 The signal is real SSTV audio. A picture is converted to tones, a VIS header names the mode, 1200 Hz pulses mark each line, and pixel brightness rides between 1500 Hz and 2300 Hz. The receiver locks that header, tracks sync, and paints the recovered raster one line at a time.
 
@@ -20,11 +20,15 @@ The signal is real SSTV audio. A picture is converted to tones, a VIS header nam
 
 Timing tables, VIS bit order, and the demodulator pipeline are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
-## Build
+## Desktop utility
+
+Download a release binary for Windows, macOS, or Linux from the GitHub Releases page of `OWNER/sstv-crt`, or build from source:
 
 ```sh
 cargo build --release
 ```
+
+Running `sstv-crt` with no arguments opens the native transceiver window. Drop a PNG or WAV onto the CRT, press TX to send a card, or RX Mic to decode acoustic SSTV from a speaker or radio. Phosphor modes affect only the recessed CRT: Color CRT, P31 Green Phosphor, P3 Amber, B&W Paper.
 
 Install from source:
 
@@ -33,16 +37,6 @@ sh scripts/install.sh
 ```
 
 The install script clones `OWNER/sstv-crt`. Override the remote with `SSTV_CRT_REPO` if needed.
-
-## Laboratory UI
-
-```sh
-sstv-crt --port 18742 --mode martin-m1 --card orbital-card
-```
-
-The local server binds `127.0.0.1` and serves the CRT lab. Pick a built-in card or drop a PNG/JPG, then TRANSMIT. The browser synthesizes the same continuous-phase SSTV audio, plays it through Web Audio, and paints the demodulated image scanline by scanline.
-
-Phosphor themes: PVM Color 82, P31 Green Phosphor, P3 Amber Lab, Monochrome Paper.
 
 ## CLI
 
@@ -53,7 +47,7 @@ sstv-crt encode --card orbital-card --out orbital-m1.wav --mode martin-m1
 sstv-crt encode photo.png --out photo-r36.wav --mode robot-36 --snr-db 18 --slant-ppm 800
 ```
 
-Decode, inspect, export a single-file lab, or render the showcase GIFs:
+Decode, inspect, export a single-file browser demo, or render the showcase GIFs:
 
 ```sh
 sstv-crt decode orbital-m1.wav --out recovered.png --mode auto

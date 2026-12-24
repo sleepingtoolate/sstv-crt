@@ -29,6 +29,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - name: Linux GUI and audio headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
       - name: Package
@@ -43,9 +48,12 @@ jobs:
           cp README.md LICENSE dist/
           if [ "${{ matrix.archive }}" = "zip" ]; then
             (cd dist && zip -r "../sstv-crt-${{ matrix.target }}.zip" .)
+            sha256sum "sstv-crt-${{ matrix.target }}.zip" > "sstv-crt-${{ matrix.target }}.zip.sha256"
           else
             tar -C dist -czf "sstv-crt-${{ matrix.target }}.tar.gz" .
+            sha256sum "sstv-crt-${{ matrix.target }}.tar.gz" > "sstv-crt-${{ matrix.target }}.tar.gz.sha256"
           fi
       - uses: softprops/action-gh-release@v2
         with:
-          files: sstv-crt-${{ matrix.target }}.*
+          files: |
+            sstv-crt-${{ matrix.target }}.*
