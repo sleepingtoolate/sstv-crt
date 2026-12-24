@@ -243,7 +243,7 @@ fn compose_frame(
         &mut frame,
         8,
         7,
-        "SSTV-CRT - SLOW-SCAN TELEVISION TRANSCEIVER",
+        "SSTV-CRT",
         WHITE,
         1,
     );

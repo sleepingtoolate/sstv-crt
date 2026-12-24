@@ -12,7 +12,7 @@ pub fn run(mode: SstvMode, card: TestCard) -> Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([980.0, 620.0])
             .with_min_inner_size([900.0, 580.0])
-            .with_title("sstv-crt — Slow-Scan Television Transceiver")
+            .with_title("sstv-crt")
             .with_icon(icon),
         ..Default::default()
     };
