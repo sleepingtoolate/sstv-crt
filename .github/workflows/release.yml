@@ -5,6 +5,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -36,23 +39,25 @@ jobs:
           sudo apt-get install -y libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
       - name: Build
         run: cargo build --release --target ${{ matrix.target }}
-      - name: Package
+      - name: Package Unix
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           mkdir -p dist
-          bin="sstv-crt"
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            bin="sstv-crt.exe"
-          fi
-          cp "target/${{ matrix.target }}/release/${bin}" dist/
+          cp "target/${{ matrix.target }}/release/sstv-crt" dist/
           cp README.md LICENSE dist/
-          if [ "${{ matrix.archive }}" = "zip" ]; then
-            (cd dist && zip -r "../sstv-crt-${{ matrix.target }}.zip" .)
-            sha256sum "sstv-crt-${{ matrix.target }}.zip" > "sstv-crt-${{ matrix.target }}.zip.sha256"
-          else
-            tar -C dist -czf "sstv-crt-${{ matrix.target }}.tar.gz" .
-            sha256sum "sstv-crt-${{ matrix.target }}.tar.gz" > "sstv-crt-${{ matrix.target }}.tar.gz.sha256"
-          fi
+          tar -C dist -czf "sstv-crt-${{ matrix.target }}.tar.gz" .
+          sha256sum "sstv-crt-${{ matrix.target }}.tar.gz" > "sstv-crt-${{ matrix.target }}.tar.gz.sha256"
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/sstv-crt.exe" dist/
+          Copy-Item README.md, LICENSE dist/
+          Compress-Archive -Path dist/* -DestinationPath "sstv-crt-${{ matrix.target }}.zip"
+          $hash = (Get-FileHash "sstv-crt-${{ matrix.target }}.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  sstv-crt-${{ matrix.target }}.zip" | Out-File -Encoding ascii "sstv-crt-${{ matrix.target }}.zip.sha256"
       - uses: softprops/action-gh-release@v2
         with:
           files: |
