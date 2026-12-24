@@ -495,6 +495,9 @@ impl SstvApp {
 
         self.paint_right(ui, right, fill);
         self.paint_status(ui, full, fill);
+        if let Some(menu) = self.menu {
+            self.paint_menu_popup(ui, menu, fill);
+        }
 
         if let Some(dialog) = self.dialog.as_mut() {
             match dialog::show(ui, dialog, fill) {
@@ -555,9 +558,6 @@ impl SstvApp {
                 };
             }
             x += w;
-        }
-        if let Some(menu) = self.menu {
-            self.paint_menu_popup(ui, menu, fill);
         }
     }
 
