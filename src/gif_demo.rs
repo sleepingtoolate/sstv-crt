@@ -362,8 +362,16 @@ fn sunken(img: &mut RgbImage, x: u32, y: u32, w: u32, h: u32) {
 }
 
 fn group(img: &mut RgbImage, x: u32, y: u32, w: u32, h: u32, title: &str) {
-    stroke_box(img, x, y + 6, w, h - 6, SHADOW, WHITE);
-    gif_draw_text(img, x + 8, y, title, BLACK, 1);
+    let border_y = y + 6;
+    stroke_box(img, x, border_y, w, h - 6, SHADOW, WHITE);
+    let text_x = x + 8;
+    let text_w = title.chars().count() as u32 * 6;
+    let pad = 3;
+    let mask_x = text_x.saturating_sub(pad);
+    let mask_w = text_w + pad * 2;
+    let text_y = border_y.saturating_sub(3);
+    img.fill_rect(mask_x, text_y, mask_w, 7, GREY);
+    gif_draw_text(img, text_x, text_y, title, BLACK, 1);
 }
 
 fn stroke_box(img: &mut RgbImage, x: u32, y: u32, w: u32, h: u32, tl: Rgb, br: Rgb) {
