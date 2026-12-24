@@ -22,7 +22,7 @@ Timing tables, VIS bit order, and the demodulator pipeline are in [docs/PROTOCOL
 
 ## Desktop utility
 
-Download a release binary for Windows, macOS, or Linux from the GitHub Releases page of `OWNER/sstv-crt`, or build from source:
+Download a release binary for Windows, macOS, or Linux from the GitHub Releases page of `sleepingtoolate/sstv-crt`, or build from source:
 
 ```sh
 cargo build --release
@@ -36,7 +36,7 @@ Install from source:
 sh scripts/install.sh
 ```
 
-The install script clones `OWNER/sstv-crt`. Override the remote with `SSTV_CRT_REPO` if needed.
+The install script clones `sleepingtoolate/sstv-crt`. Override the remote with `SSTV_CRT_REPO` if needed.
 
 ## CLI
 

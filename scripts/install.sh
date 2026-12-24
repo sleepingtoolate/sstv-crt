@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPO="${SSTV_CRT_REPO:-https://github.com/OWNER/sstv-crt}"
+REPO="${SSTV_CRT_REPO:-https://github.com/sleepingtoolate/sstv-crt}"
 
 if ! command -v cargo >/dev/null 2>&1; then
     echo "cargo is required to install sstv-crt" >&2

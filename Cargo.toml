@@ -5,7 +5,7 @@ edition = "2021"
 license = "MIT"
 description = "Spec-compliant SSTV encoder, FM demodulator, and CRT phosphor scanline receiver"
 readme = "README.md"
-repository = "https://github.com/OWNER/sstv-crt"
+repository = "https://github.com/sleepingtoolate/sstv-crt"
 keywords = ["sstv", "hamradio", "fm", "crt"]
 categories = ["multimedia::audio", "command-line-utilities"]
 
