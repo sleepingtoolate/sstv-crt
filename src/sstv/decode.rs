@@ -70,77 +70,93 @@ pub fn demodulate(samples: &[f32], sample_rate: u32) -> Result<Vec<f64>> {
     if sample_rate < 8_000 {
         return Err(Error::Sstv("sample rate too low".into()));
     }
-    let filtered = bandpass(samples, sample_rate);
-    Ok(instantaneous_frequency(&filtered, sample_rate))
-}
-
-fn bandpass(samples: &[f32], sample_rate: u32) -> Vec<f32> {
-    let mut hp = Biquad::highpass(sample_rate, 950.0, 0.707);
-    let mut lp = Biquad::lowpass(sample_rate, 2550.0, 0.707);
-    let mut out = Vec::with_capacity(samples.len());
-    for s in samples {
-        let y = lp.process(hp.process(*s));
-        out.push(if y.is_finite() { y } else { 0.0 });
+    let mut demod = DemodState::new(sample_rate);
+    let mut freq = Vec::with_capacity(samples.len());
+    for sample in samples {
+        freq.push(demod.push(*sample));
     }
-    out
+    Ok(freq)
 }
 
-fn instantaneous_frequency(samples: &[f32], sample_rate: u32) -> Vec<f64> {
-    let fs = sample_rate as f64;
-    let f0 = 1900.0;
-    let mut i_lp = CascadeLp::new(sample_rate, 700.0);
-    let mut q_lp = CascadeLp::new(sample_rate, 700.0);
-    let mut freq = vec![FREQ_LEADER; samples.len()];
-    let mut prev_phase = 0.0;
-    let mut phase_osc = 0.0f64;
-    let step = 2.0 * PI * f0 / fs;
-    for (n, sample) in samples.iter().enumerate() {
-        let i = i_lp.process(*sample as f64 * phase_osc.cos());
-        let q = q_lp.process(*sample as f64 * -phase_osc.sin());
-        phase_osc += step;
-        if phase_osc >= 2.0 * PI {
-            phase_osc -= 2.0 * PI;
+pub struct DemodState {
+    sample_rate: u32,
+    hp: Biquad,
+    lp: Biquad,
+    i_lp: CascadeLp,
+    q_lp: CascadeLp,
+    phase_osc: f64,
+    prev_phase: f64,
+    started: bool,
+    smooth: Vec<f64>,
+    smooth_acc: f64,
+    smooth_win: usize,
+}
+
+impl DemodState {
+    pub fn new(sample_rate: u32) -> Self {
+        let win = ((sample_rate as f64) * 0.00080).round().max(5.0) as usize;
+        Self {
+            sample_rate,
+            hp: Biquad::highpass(sample_rate, 950.0, 0.707),
+            lp: Biquad::lowpass(sample_rate, 2550.0, 0.707),
+            i_lp: CascadeLp::new(sample_rate, 700.0),
+            q_lp: CascadeLp::new(sample_rate, 700.0),
+            phase_osc: 0.0,
+            prev_phase: 0.0,
+            started: false,
+            smooth: Vec::with_capacity(win),
+            smooth_acc: 0.0,
+            smooth_win: win,
+        }
+    }
+
+    pub fn push(&mut self, sample: f32) -> f64 {
+        let filtered = self.lp.process(self.hp.process(sample));
+        let filtered = if filtered.is_finite() { filtered } else { 0.0 };
+        let fs = self.sample_rate as f64;
+        let f0 = 1900.0;
+        let step = 2.0 * PI * f0 / fs;
+        let i = self.i_lp.process(filtered as f64 * self.phase_osc.cos());
+        let q = self.q_lp.process(filtered as f64 * -self.phase_osc.sin());
+        self.phase_osc += step;
+        if self.phase_osc >= 2.0 * PI {
+            self.phase_osc -= 2.0 * PI;
         }
         let phase = q.atan2(i);
-        if n == 0 {
-            prev_phase = phase;
-            freq[n] = f0;
-            continue;
-        }
-        let mut dphi = phase - prev_phase;
-        while dphi > PI {
-            dphi -= 2.0 * PI;
-        }
-        while dphi < -PI {
-            dphi += 2.0 * PI;
-        }
-        prev_phase = phase;
-        let inst = f0 + dphi * fs / (2.0 * PI);
-        freq[n] = if inst.is_finite() {
-            inst.clamp(800.0, 2800.0)
+        let inst = if !self.started {
+            self.started = true;
+            self.prev_phase = phase;
+            f0
         } else {
-            FREQ_LEADER
+            let mut dphi = phase - self.prev_phase;
+            while dphi > PI {
+                dphi -= 2.0 * PI;
+            }
+            while dphi < -PI {
+                dphi += 2.0 * PI;
+            }
+            self.prev_phase = phase;
+            let value = f0 + dphi * fs / (2.0 * PI);
+            if value.is_finite() {
+                value.clamp(800.0, 2800.0)
+            } else {
+                FREQ_LEADER
+            }
         };
-    }
-    smooth_freq(&freq, sample_rate)
-}
-
-fn smooth_freq(freq: &[f64], sample_rate: u32) -> Vec<f64> {
-    let win = ((sample_rate as f64) * 0.00080).round().max(5.0) as usize;
-    let mut out = vec![0.0; freq.len()];
-    let mut acc = 0.0;
-    for i in 0..freq.len() {
-        acc += freq[i];
-        if i >= win {
-            acc -= freq[i - win];
+        self.smooth.push(inst);
+        self.smooth_acc += inst;
+        if self.smooth.len() > self.smooth_win {
+            if let Some(old) = self.smooth.first().copied() {
+                self.smooth_acc -= old;
+            }
+            self.smooth.remove(0);
         }
-        let n = (i + 1).min(win);
-        out[i] = acc / n as f64;
+        let n = self.smooth.len().max(1) as f64;
+        self.smooth_acc / n
     }
-    out
 }
 
-fn decode_from_freq(
+pub(crate) fn decode_from_freq(
     freq: &[f64],
     sample_rate: u32,
     config: &DecodeConfig,
@@ -250,12 +266,12 @@ fn decode_from_freq(
     })
 }
 
-struct VisLock {
-    code: u8,
-    image_start: usize,
+pub(crate) struct VisLock {
+    pub code: u8,
+    pub image_start: usize,
 }
 
-fn detect_vis(freq: &[f64], sample_rate: u32) -> Option<VisLock> {
+pub(crate) fn detect_vis(freq: &[f64], sample_rate: u32) -> Option<VisLock> {
     let leader = ms_to_samples(LEADER_MS, sample_rate);
     let break_n = ms_to_samples(BREAK_MS, sample_rate);
     let bit_n = ms_to_samples(VIS_BIT_MS, sample_rate);
@@ -313,7 +329,7 @@ fn detect_vis(freq: &[f64], sample_rate: u32) -> Option<VisLock> {
     Some(VisLock { code, image_start })
 }
 
-fn decode_martin_line(
+pub(crate) fn decode_martin_line(
     freq: &[f64],
     sample_rate: u32,
     spec: ModeSpec,
@@ -340,7 +356,7 @@ fn decode_martin_line(
     }
 }
 
-fn decode_robot8_line(
+pub(crate) fn decode_robot8_line(
     freq: &[f64],
     sample_rate: u32,
     spec: ModeSpec,
@@ -358,13 +374,13 @@ fn decode_robot8_line(
     repair_scan_edges(image, line);
 }
 
-struct RobotPlanes<'a> {
-    y: &'a mut [u8],
-    cb: &'a mut [u8],
-    cr: &'a mut [u8],
+pub(crate) struct RobotPlanes<'a> {
+    pub y: &'a mut [u8],
+    pub cb: &'a mut [u8],
+    pub cr: &'a mut [u8],
 }
 
-fn decode_robot36_line(
+pub(crate) fn decode_robot36_line(
     freq: &[f64],
     sample_rate: u32,
     spec: ModeSpec,
@@ -383,7 +399,7 @@ fn decode_robot36_line(
     t += ms_to_samples(spec.septr_ms * scale, sample_rate);
     t += ms_to_samples(spec.chroma_porch_ms * scale, sample_rate);
     let c = sample_scan(freq, t, spec.chroma_ms * scale, spec.width, sample_rate);
-    let even = line % 2 == 0;
+    let even = line.is_multiple_of(2);
     for x in 0..spec.width {
         let idx = (line * spec.width + x) as usize;
         if idx < y_plane.len() {
@@ -407,7 +423,7 @@ fn decode_robot36_line(
     }
 }
 
-fn compose_robot36(
+pub(crate) fn compose_robot36(
     image: &mut RgbImage,
     spec: ModeSpec,
     y_plane: &[u8],
@@ -462,7 +478,12 @@ fn find_first_sync(freq: &[f64], sample_rate: u32, from: usize) -> Option<usize>
     find_sync_near(freq, sample_rate, from, 5.0)
 }
 
-fn find_sync_near(freq: &[f64], sample_rate: u32, from: usize, sync_ms: f64) -> Option<usize> {
+pub(crate) fn find_sync_near(
+    freq: &[f64],
+    sample_rate: u32,
+    from: usize,
+    sync_ms: f64,
+) -> Option<usize> {
     let sync_n = ms_to_samples(sync_ms, sample_rate).max(8);
     let window = ms_to_samples(12.0, sample_rate);
     let start = from.min(freq.len().saturating_sub(1));

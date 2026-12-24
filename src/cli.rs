@@ -1,8 +1,8 @@
 use crate::error::{Error, Result};
 use crate::gif_demo;
+use crate::gui;
 use crate::image::{read_png_path, render_card, write_png_path, TestCard};
 use crate::inspect::{format_report, inspect_audio};
-use crate::server::{self, ServerConfig};
 use crate::sstv::channel::{apply_channel, ChannelConfig};
 use crate::sstv::decode::{decode_audio, DecodeConfig};
 use crate::sstv::encode::{encode_image, EncodeConfig};
@@ -19,10 +19,6 @@ use std::path::PathBuf;
     version
 )]
 pub struct Cli {
-    #[arg(long, default_value_t = 18742)]
-    pub port: u16,
-    #[arg(long)]
-    pub open: bool,
     #[arg(long, default_value = "martin-m1")]
     pub mode: String,
     #[arg(long, default_value = "orbital-card")]
@@ -80,12 +76,7 @@ pub fn run() -> Result<()> {
         None => {
             let mode = SstvMode::parse(&cli.mode)?;
             let card = TestCard::parse(&cli.card)?;
-            server::serve(ServerConfig {
-                port: cli.port,
-                open: cli.open,
-                mode,
-                card,
-            })
+            gui::run(mode, card)
         }
         Some(Command::Encode {
             input,

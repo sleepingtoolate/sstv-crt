@@ -760,14 +760,14 @@
     $("file").onchange = function () {
       if (this.files && this.files[0]) blobToImage(this.files[0]).then(function (img) { state.image = img; setStatus("FILE LOADED"); });
     };
-    var drop = $("drop");
-    drop.ondragover = function (e) { e.preventDefault(); drop.classList.add("hot"); };
-    drop.ondragleave = function () { drop.classList.remove("hot"); };
-    drop.ondrop = function (e) {
+    function acceptDrop(e) {
       e.preventDefault();
-      drop.classList.remove("hot");
       if (e.dataTransfer.files[0]) blobToImage(e.dataTransfer.files[0]).then(function (img) { state.image = img; setStatus("FILE LOADED"); });
-    };
+    }
+    document.body.ondragover = function (e) { e.preventDefault(); };
+    document.body.ondrop = acceptDrop;
+    crt.ondragover = function (e) { e.preventDefault(); };
+    crt.ondrop = acceptDrop;
     loadCard(state.card).then(function (img) { state.image = img; paintCrt(null); setStatus("STANDBY"); });
   }
 

@@ -30,9 +30,9 @@ pub fn served_index() -> String {
 }
 
 pub fn ensure_assets_present() -> Result<()> {
-    if !INDEX_HTML.contains("SSTV-CRT")
+    if !INDEX_HTML.contains("SSTV-CRT") && !INDEX_HTML.contains("sstv-crt")
         || !LAB_JS.contains("encodeImage")
-        || !LAB_CSS.contains("crt-glass")
+        || !LAB_CSS.contains("#c0c0c0")
     {
         return Err(Error::msg("embedded lab assets are missing"));
     }

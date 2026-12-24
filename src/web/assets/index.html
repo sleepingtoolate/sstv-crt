@@ -3,113 +3,102 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SSTV-CRT Laboratory</title>
+  <title>sstv-crt — Slow-Scan Television Transceiver</title>
   <link rel="stylesheet" href="/lab.css">
   <style>/*__LAB_CSS__*/</style>
 </head>
 <body>
-  <div class="rack">
-    <header class="mast">
-      <div class="brand">
-        <div class="brand-kicker">TELEMETRY IMAGE LAB</div>
-        <div class="brand-title">SSTV-CRT</div>
-      </div>
-      <div class="mast-readout">
-        <div><span>MODE</span><b id="ro-mode">MARTIN M1</b></div>
-        <div><span>VIS</span><b id="ro-vis">--</b></div>
-        <div><span>FREQ</span><b id="ro-freq">---- Hz</b></div>
-        <div><span>LINE</span><b id="ro-line">000</b></div>
-      </div>
-    </header>
-
-    <main class="bench">
-      <section class="crt-bay">
-        <div class="crt-bezel">
-          <div class="crt-glass">
-            <canvas id="crt" width="640" height="512"></canvas>
-            <div class="scan-mask"></div>
-            <div class="glass-curve"></div>
-          </div>
+  <div class="win">
+    <div class="titlebar">SSTV-CRT — Slow-Scan Television Transceiver</div>
+    <div class="menubar">
+      <span>File</span><span>Mode</span><span>Test Card</span><span>Phosphor</span><span>Signal</span><span>View</span>
+    </div>
+    <div class="client">
+      <div class="left">
+        <div class="well crt-well">
+          <canvas id="crt" width="640" height="512"></canvas>
         </div>
         <div class="crt-legend">
-          <span id="phosphor-name">PVM COLOR 82</span>
-          <span id="status-line">STANDBY</span>
+          <span id="phosphor-name">Color CRT</span>
+          <span id="status-line">Ready</span>
         </div>
-      </section>
-
-      <section class="scope-bay">
-        <div class="panel-label">RF WATERFALL  1000-2500 Hz</div>
-        <canvas id="waterfall" width="220" height="512"></canvas>
-        <div class="meters">
+      </div>
+      <div class="right">
+        <div class="well tune-well"><canvas id="tune" width="280" height="36"></canvas></div>
+        <div class="well water-well"><canvas id="waterfall" width="280" height="150"></canvas></div>
+        <div class="well tele-well">
           <div class="led-row">
-            <div class="led" id="led-vis"><i></i><span>VIS LOCK</span></div>
-            <div class="led" id="led-sync"><i></i><span>1200 Hz SYNC</span></div>
+            <div class="led" id="led-vis"><i></i><span>VIS</span></div>
+            <div class="led" id="led-sync"><i></i><span>SYNC</span></div>
           </div>
-          <div class="freq-meter">
-            <div class="panel-label">INSTANT FREQUENCY</div>
-            <div class="freq-value" id="freq-meter">1200</div>
-            <div class="freq-unit">Hz</div>
+          <div class="lcd"><span id="freq-meter">----</span> Hz &nbsp; VIS <span id="ro-vis">--</span></div>
+          <div class="hidden-readout">
+            <b id="ro-mode">MARTIN M1</b>
+            <b id="ro-freq">---- Hz</b>
+            <b id="ro-line">000</b>
           </div>
         </div>
-      </section>
-    </main>
-
-    <section class="deck">
-      <div class="deck-col">
-        <div class="panel-label">SOURCE</div>
-        <label class="field">CARD
-          <select id="card-select">
-            <option value="orbital-card">orbital-card</option>
-            <option value="lab-blueprint">lab-blueprint</option>
-            <option value="lunar-recon">lunar-recon</option>
-            <option value="horizon-grid">horizon-grid</option>
-          </select>
-        </label>
-        <label class="field">MODE
-          <select id="mode-select">
-            <option value="martin-m1">Martin M1</option>
-            <option value="robot-36">Robot 36</option>
-            <option value="robot-8">Robot 8 B&amp;W</option>
-          </select>
-        </label>
-        <label class="field">PHOSPHOR
-          <select id="theme-select">
-            <option value="pvm">PVM Color 82</option>
-            <option value="p31">P31 Green Phosphor</option>
-            <option value="p3">P3 Amber Lab</option>
-            <option value="paper">Monochrome Paper</option>
-          </select>
-        </label>
-        <div class="drop" id="drop">DROP PNG / JPG</div>
-        <input id="file" type="file" accept="image/png,image/jpeg" hidden>
+        <fieldset>
+          <legend>Mode</legend>
+          <label>Mode
+            <select id="mode-select">
+              <option value="martin-m1">Martin M1</option>
+              <option value="robot-36">Robot 36</option>
+              <option value="robot-8">Robot 8</option>
+            </select>
+          </label>
+          <label>Card
+            <select id="card-select">
+              <option value="orbital-card">orbital-card</option>
+              <option value="lab-blueprint">lab-blueprint</option>
+              <option value="lunar-recon">lunar-recon</option>
+              <option value="horizon-grid">horizon-grid</option>
+            </select>
+          </label>
+          <label>Phosphor
+            <select id="theme-select">
+              <option value="pvm">Color CRT</option>
+              <option value="p31">P31 Green Phosphor</option>
+              <option value="p3">P3 Amber</option>
+              <option value="paper">B&amp;W Paper</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>RF Channel</legend>
+          <label class="knob">SNR <input id="k-noise" type="range" min="0" max="100" value="0"><b id="v-noise">0</b></label>
+          <label class="knob">Fade <input id="k-fade" type="range" min="0" max="100" value="0"><b id="v-fade">0</b></label>
+          <label class="knob">TX slant <input id="k-slant" type="range" min="-300" max="300" value="0"><b id="v-slant">0.00%</b></label>
+          <label class="knob">RX slant <input id="k-rxslant" type="range" min="-300" max="300" value="0"><b id="v-rxslant">0.00%</b></label>
+          <label>Speed
+            <select id="speed-select">
+              <option value="1">1x</option>
+              <option value="2">2x</option>
+              <option value="4">4x</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Transport</legend>
+          <div class="btn-row">
+            <button id="btn-tx" class="btn">TX</button>
+            <button id="btn-stop" class="btn">Stop</button>
+            <button id="btn-wav" class="btn">Save WAV</button>
+            <button id="btn-png" class="btn">Save PNG</button>
+          </div>
+          <label class="check"><input type="checkbox" id="loop-audio" checked> Audio Out</label>
+          <button id="drop" class="btn open-btn">Open...</button>
+          <input id="file" type="file" accept="image/png,image/jpeg,audio/wav" hidden>
+        </fieldset>
       </div>
-
-      <div class="deck-col knobs">
-        <div class="panel-label">RF CHANNEL</div>
-        <label class="knob">RF NOISE <input id="k-noise" type="range" min="0" max="100" value="0"><b id="v-noise">0</b></label>
-        <label class="knob">FADING <input id="k-fade" type="range" min="0" max="100" value="0"><b id="v-fade">0</b></label>
-        <label class="knob">CLOCK SLANT <input id="k-slant" type="range" min="-300" max="300" value="0"><b id="v-slant">0.00%</b></label>
-        <label class="knob">RX SLANT COMP <input id="k-rxslant" type="range" min="-300" max="300" value="0"><b id="v-rxslant">0.00%</b></label>
-        <label class="knob">SPEED
-          <select id="speed-select">
-            <option value="1">1x Authentic</option>
-            <option value="2">2x</option>
-            <option value="4">4x</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="deck-col actions">
-        <div class="panel-label">TRANSPORT</div>
-        <button id="btn-tx" class="sw primary">TRANSMIT</button>
-        <button id="btn-stop" class="sw">STOP</button>
-        <button id="btn-wav" class="sw">DOWNLOAD WAV</button>
-        <button id="btn-png" class="sw">DOWNLOAD PNG</button>
-        <div class="toggle-row">
-          <label><input type="checkbox" id="loop-audio" checked> LIVE AUDIO</label>
-        </div>
-      </div>
-    </section>
+    </div>
+    <div class="statusbar">
+      <div>Mode: Martin M1 (VIS 44)</div>
+      <div>Line: 0 / 256</div>
+      <div>Sync: OPEN</div>
+      <div>Audio: Browser</div>
+      <div>Drag PNG or WAV onto screen</div>
+    </div>
   </div>
   <script src="/lab.js"></script>
   <script>/*__LAB_JS__*/</script>
